@@ -1,0 +1,1377 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>네온 서바이버 (Neon Survivor)</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons for UI -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #0b0c10;
+            font-family: 'Inter', sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+        canvas {
+            display: block;
+            background-color: #0d0e15;
+        }
+        /* Custom neon text shadow */
+        .neon-text-cyan {
+            text-shadow: 0 0 10px rgba(6, 182, 212, 0.8), 0 0 20px rgba(6, 182, 212, 0.4);
+        }
+        .neon-text-magenta {
+            text-shadow: 0 0 10px rgba(236, 72, 153, 0.8), 0 0 20px rgba(236, 72, 153, 0.4);
+        }
+        .neon-border-cyan {
+            box-shadow: 0 0 15px rgba(6, 182, 212, 0.5);
+            border: 2px solid rgba(6, 182, 212, 0.8);
+        }
+        /* Card hover glow effect */
+        .upgrade-card {
+            transition: all 0.2s ease;
+        }
+        .upgrade-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 20px rgba(6, 182, 212, 0.4);
+            border-color: rgba(6, 182, 212, 1);
+        }
+    </style>
+</head>
+<body class="relative w-screen h-screen flex items-center justify-center">
+
+    <!-- GAME CANVAS -->
+    <canvas id="gameCanvas" class="absolute inset-0 z-0"></canvas>
+
+    <!-- UI OVERLAYS CONTAINER -->
+    <div class="absolute inset-0 flex flex-col justify-between pointer-events-none p-4 z-10 select-none">
+        
+        <!-- TOP HUD: XP, Level & Timer -->
+        <div class="w-full flex flex-col items-center gap-2 pointer-events-auto">
+            <!-- XP Progress Bar -->
+            <div class="w-full max-w-xl bg-gray-900/80 rounded-full h-4 border border-cyan-500/30 overflow-hidden backdrop-blur-sm shadow-inner flex items-center">
+                <div id="xpBar" class="bg-gradient-to-r from-cyan-400 to-blue-500 h-full w-[0%] transition-all duration-100 shadow-[0_0_10px_rgba(6,182,212,0.8)]"></div>
+            </div>
+            
+            <div class="w-full max-w-xl flex justify-between items-center text-white px-2">
+                <span class="text-sm font-semibold text-cyan-400">LV <span id="levelLabel">1</span></span>
+                <!-- Time & Kill Count -->
+                <div class="flex gap-4 bg-gray-900/60 px-4 py-1.5 rounded-full border border-gray-800 text-sm font-mono tracking-wider">
+                    <span>⏱️ <span id="timerLabel">00:00</span></span>
+                    <span>💀 <span id="killsLabel">0</span></span>
+                </div>
+                <span class="text-sm font-semibold text-yellow-400">EXP <span id="xpText">0/10</span></span>
+            </div>
+        </div>
+
+        <!-- BOTTOM HUD: HP & Active Upgrades -->
+        <div class="w-full flex justify-between items-end pointer-events-auto">
+            <!-- HP Bar -->
+            <div class="flex flex-col gap-1 bg-gray-950/80 p-3 rounded-xl border border-rose-500/30 backdrop-blur-sm max-w-xs w-1/3 min-w-[150px]">
+                <div class="flex justify-between text-xs font-bold text-rose-400">
+                    <span>HEALTH</span>
+                    <span><span id="currentHpLabel">100</span>/<span id="maxHpLabel">100</span></span>
+                </div>
+                <div class="w-full bg-gray-900 rounded-full h-3 overflow-hidden border border-rose-950">
+                    <div id="hpBar" class="bg-gradient-to-r from-rose-500 to-red-600 h-full w-full shadow-[0_0_8px_rgba(239,68,68,0.7)]"></div>
+                </div>
+            </div>
+
+            <!-- Instructions or Upgrade Icons -->
+            <div class="bg-gray-950/60 px-4 py-2 rounded-lg border border-gray-800 text-xs text-gray-400 max-w-xs text-right hidden sm:block">
+                <p>💻 이동: WASD 또는 방향키</p>
+                <p>📱 이동: 화면 터치 및 드래그</p>
+                <p>💡 무기는 자동으로 가장 가까운 적을 공격합니다!</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- START SCREEN -->
+    <div id="startScreen" class="absolute inset-0 z-20 flex flex-col items-center justify-center bg-gray-950/95 backdrop-blur-md p-6">
+        <div class="max-w-md w-full text-center flex flex-col items-center gap-6">
+            <div class="animate-bounce mb-2">
+                <i class="fa-solid fa-ghost text-6xl text-cyan-400 filter drop-shadow-[0_0_15px_rgba(6,182,212,0.8)]"></i>
+            </div>
+            <h1 class="text-5xl font-black tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-indigo-500 neon-text-cyan">
+                NEON SURVIVOR
+            </h1>
+            <p class="text-gray-400 text-sm leading-relaxed">
+                네온 드라이브 세계의 끝없는 공격에서 살아남으십시오.<br>
+                경험치를 모아 무기를 진화시키고 극한의 무리를 처치하세요!
+            </p>
+
+            <div class="bg-gray-900/80 rounded-xl p-4 w-full border border-gray-800 text-left text-sm text-gray-300 space-y-2">
+                <h3 class="font-bold text-cyan-400 text-center border-b border-gray-800 pb-2 mb-2">조작법 가이드</h3>
+                <p><i class="fa-solid fa-keyboard text-cyan-400 w-6"></i> <strong>PC:</strong> WASD 또는 방향키 조작</p>
+                <p><i class="fa-solid fa-mobile-screen-button text-cyan-400 w-6"></i> <strong>모바일:</strong> 화면을 드래그해 조이스틱 조작</p>
+                <p><i class="fa-solid fa-wand-magic-sparkles text-cyan-400 w-6"></i> <strong>공격:</strong> 가장 가까운 적에게 자동 조준 사격</p>
+            </div>
+
+            <button id="startBtn" class="w-full bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-extrabold text-xl py-4 px-8 rounded-xl shadow-[0_0_20px_rgba(6,182,212,0.6)] hover:shadow-[0_0_30px_rgba(6,182,212,0.8)] transition-all transform hover:scale-105 active:scale-95 duration-200">
+                전투 시작
+            </button>
+        </div>
+    </div>
+
+    <!-- LEVEL UP / UPGRADE SELECTION MODAL -->
+    <div id="upgradeModal" class="absolute inset-0 z-30 hidden flex-col items-center justify-center bg-gray-950/80 backdrop-blur-sm p-6">
+        <div class="max-w-2xl w-full text-center flex flex-col gap-6">
+            <h2 class="text-3xl font-black text-yellow-400 animate-pulse tracking-wide filter drop-shadow-[0_0_10px_rgba(234,179,8,0.5)]">
+                ⚡ LEVEL UP ⚡
+            </h2>
+            <p class="text-gray-300 text-sm">능력을 강화할 모듈을 선택해 주세요.</p>
+            
+            <!-- Cards Grid -->
+            <div id="upgradeContainer" class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-2">
+                <!-- Javascript will inject cards here -->
+            </div>
+        </div>
+    </div>
+
+    <!-- GAME OVER SCREEN -->
+    <div id="gameOverScreen" class="absolute inset-0 z-20 hidden flex-col items-center justify-center bg-gray-950/95 backdrop-blur-md p-6">
+        <div class="max-w-md w-full text-center flex flex-col items-center gap-6">
+            <div class="w-20 h-20 bg-rose-500/10 rounded-full border border-rose-500/30 flex items-center justify-center text-rose-500 text-4xl animate-pulse">
+                <i class="fa-solid fa-skull-crossbones"></i>
+            </div>
+            
+            <h1 class="text-5xl font-black tracking-wider text-rose-500 neon-text-magenta">
+                SYSTEM OFFLINE
+            </h1>
+            <p class="text-gray-400 text-sm">당신의 네온 코어가 과부하로 파괴되었습니다.</p>
+
+            <!-- Results Panel -->
+            <div class="bg-gray-900/60 rounded-xl p-5 w-full border border-gray-800 text-left space-y-3">
+                <div class="flex justify-between items-center text-gray-300">
+                    <span>생존 시간</span>
+                    <span id="finalTime" class="font-mono text-cyan-400 font-bold">00:00</span>
+                </div>
+                <div class="flex justify-between items-center text-gray-300">
+                    <span>최종 레벨</span>
+                    <span id="finalLevel" class="text-yellow-400 font-bold">LV 1</span>
+                </div>
+                <div class="flex justify-between items-center text-gray-300">
+                    <span>처치한 적</span>
+                    <span id="finalKills" class="text-rose-400 font-bold">0</span>
+                </div>
+                <div class="flex justify-between items-center text-gray-300 border-t border-gray-800 pt-2 mt-2">
+                    <span>최고 생존 시간</span>
+                    <span id="bestTime" class="font-mono text-green-400 font-bold">00:00</span>
+                </div>
+            </div>
+
+            <button id="restartBtn" class="w-full bg-gradient-to-r from-rose-500 to-pink-600 hover:from-rose-400 hover:to-pink-500 text-white font-extrabold text-xl py-4 px-8 rounded-xl shadow-[0_0_20px_rgba(244,63,94,0.5)] hover:shadow-[0_0_30px_rgba(244,63,94,0.7)] transition-all transform hover:scale-105 active:scale-95 duration-200">
+                다시 부팅하기
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // Web Audio Synthesizer Class for sound effects
+        class SoundEffects {
+            constructor() {
+                this.ctx = null;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+            }
+
+            playShoot() {
+                if (!this.ctx) return;
+                let osc = this.ctx.createOscillator();
+                let gain = this.ctx.createGain();
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(600, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(150, this.ctx.currentTime + 0.15);
+                
+                gain.gain.setValueAtTime(0.1, this.ctx.currentTime);
+                gain.gain.linearRampToValueAtTime(0.01, this.ctx.currentTime + 0.15);
+                
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.15);
+            }
+
+            playExplode() {
+                if (!this.ctx) return;
+                let osc = this.ctx.createOscillator();
+                let gain = this.ctx.createGain();
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(100, this.ctx.currentTime);
+                osc.frequency.linearRampToValueAtTime(40, this.ctx.currentTime + 0.3);
+                
+                gain.gain.setValueAtTime(0.15, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.3);
+                
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.3);
+            }
+
+            playHit() {
+                if (!this.ctx) return;
+                let osc = this.ctx.createOscillator();
+                let gain = this.ctx.createGain();
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(120, this.ctx.currentTime);
+                
+                gain.gain.setValueAtTime(0.1, this.ctx.currentTime);
+                gain.gain.linearRampToValueAtTime(0.01, this.ctx.currentTime + 0.08);
+                
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.08);
+            }
+
+            playLevelUp() {
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const playNote = (freq, start, duration) => {
+                    let osc = this.ctx.createOscillator();
+                    let gain = this.ctx.createGain();
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, now + start);
+                    gain.gain.setValueAtTime(0.1, now + start);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + start + duration);
+                    osc.start(now + start);
+                    osc.stop(now + start + duration);
+                };
+                
+                playNote(261.63, 0, 0.1);   // C4
+                playNote(329.63, 0.1, 0.1); // E4
+                playNote(392.00, 0.2, 0.1); // G4
+                playNote(523.25, 0.3, 0.25); // C5
+            }
+        }
+
+        const sound = new SoundEffects();
+
+        // Canvas Setup
+        const canvas = document.getElementById("gameCanvas");
+        const ctx = canvas.getContext("2d");
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        // Game Configuration and State
+        const ARENA_WIDTH = 2500;
+        const ARENA_HEIGHT = 2500;
+
+        let gameStatus = 'START'; // START, PLAYING, LEVEL_UP, GAMEOVER
+        let score = 0;
+        let kills = 0;
+        let survivalTime = 0; // in seconds
+        let lastTime = 0;
+        let gameTimerInterval = null;
+
+        // Joystick Controls for mobile
+        let touchStartPos = null;
+        let touchCurrentPos = null;
+        let isDragging = false;
+
+        // Player & Weapons State
+        let player = {
+            x: ARENA_WIDTH / 2,
+            y: ARENA_HEIGHT / 2,
+            radius: 16,
+            speed: 3.5,
+            hp: 100,
+            maxHp: 100,
+            level: 1,
+            xp: 0,
+            xpNeeded: 10,
+            facingAngle: 0,
+            // Stats
+            damageMultiplier: 1,
+            fireCooldownMax: 45, // in frames
+            fireCooldown: 0,
+            bulletPierce: 1,
+            orbitShields: 0, // number of shields orbiting
+            
+            // New Skill stats
+            multishot: 1,        // Fire multi-bullets per attack
+            lightningLevel: 0,   // Lightning strike skill level
+            lightningTimer: 0,   // Periodic lightning cooldown
+            mineLevel: 0,        // Plasma mine skill level
+            mineTimer: 0,        // Mine placement cooldown
+            magnetRange: 130,    // Pull range for gems
+            novaLevel: 0,        // EMP shockwave level
+            novaTimer: 0         // EMP shockwave cooldown
+        };
+
+        // Inputs Map
+        const keys = {};
+        window.addEventListener('keydown', e => keys[e.key.toLowerCase()] = true);
+        window.addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
+
+        // Game Arrays
+        let projectiles = [];
+        let enemies = [];
+        let gems = [];
+        let particles = [];
+        let floatingTexts = [];
+        
+        // Extended Skill System Arrays
+        let mines = [];
+        let novas = [];
+        let lightningVisuals = [];
+
+        // Touch events for mobile Joysticks
+        window.addEventListener('touchstart', e => {
+            sound.init(); // Initialize audio context on first touch interaction
+            if (gameStatus !== 'PLAYING') return;
+            const touch = e.touches[0];
+            touchStartPos = { x: touch.clientX, y: touch.clientY };
+            touchCurrentPos = { x: touch.clientX, y: touch.clientY };
+            isDragging = true;
+        }, { passive: true });
+
+        window.addEventListener('touchmove', e => {
+            if (!isDragging) return;
+            const touch = e.touches[0];
+            touchCurrentPos = { x: touch.clientX, y: touch.clientY };
+        }, { passive: true });
+
+        window.addEventListener('touchend', () => {
+            isDragging = false;
+            touchStartPos = null;
+            touchCurrentPos = null;
+        }, { passive: true });
+
+        // UPGRADE DATA LIST (Including brand new skills)
+        const UPGRADES = [
+            { id: 'fire_rate', title: '에너지 과부하', desc: '기본 무기 발사 간격이 15% 감소합니다.', icon: 'fa-bolt', color: 'text-amber-400' },
+            { id: 'damage', title: '플라즈마 과열', desc: '모든 무기의 공격력이 20% 상승합니다.', icon: 'fa-burst', color: 'text-rose-400' },
+            { id: 'speed', title: '엔진 최적화', desc: '이동 속도가 15% 상승합니다.', icon: 'fa-gauge-high', color: 'text-cyan-400' },
+            { id: 'pierce', title: '초진동 탄환', desc: '기본 탄환이 적을 1개 더 관통합니다.', icon: 'fa-forward', color: 'text-emerald-400' },
+            { id: 'shield', title: '위성 실드', desc: '플레이어 주위를 돌며 접촉한 적에게 지속 피해를 입히는 실드를 추가합니다.', icon: 'fa-shield-halved', color: 'text-indigo-400' },
+            { id: 'heal', title: '나노 자가 복구', desc: '체력을 40% 즉시 회복하고 최대 체력이 15 늘어납니다.', icon: 'fa-heart-pulse', color: 'text-pink-400' },
+            { id: 'multishot', title: '듀얼 드라이브', desc: '한 번에 부채꼴 모양으로 발사되는 탄환의 수가 1개 증가합니다.', icon: 'fa-clone', color: 'text-violet-400' },
+            { id: 'lightning', title: '낙뢰 프로그램', desc: '2.5초마다 랜덤 적에게 폭발적인 파란 번개를 떨어뜨립니다. (레벨업 시 번개 개수 증가)', icon: 'fa-cloud-bolt', color: 'text-sky-300' },
+            { id: 'mine', title: '플라즈마 지뢰', desc: '지나간 자리에 밟으면 폭발하는 고화력 주황색 지뢰를 주기적으로 설치합니다.', icon: 'fa-circle-dot', color: 'text-orange-500' },
+            { id: 'magnet', title: '고성능 자기장', desc: '아이템을 흡입하는 자석 범위가 80% 대폭 증가합니다.', icon: 'fa-magnet', color: 'text-lime-400' },
+            { id: 'nova', title: 'EMP 충격파', desc: '4초마다 자기장을 방출하여 주변의 적들에게 피해를 입히고 사방으로 밀쳐냅니다.', icon: 'fa-wave-square', color: 'text-fuchsia-400' }
+        ];
+
+        // Add Floating Damage/Text
+        function addFloatingText(x, y, text, color) {
+            floatingTexts.push({
+                x, y, text, color,
+                alpha: 1,
+                vy: -1.5,
+                life: 45
+            });
+        }
+
+        // Spawn Particles
+        function spawnExplosion(x, y, color, count = 8) {
+            for (let i = 0; i < count; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const speed = 1 + Math.random() * 3;
+                particles.push({
+                    x, y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    radius: 2 + Math.random() * 3,
+                    color: color,
+                    alpha: 1,
+                    decay: 0.02 + Math.random() * 0.03
+                });
+            }
+        }
+
+        // Spawn Enemies relative to player (out of screen bounds)
+        function spawnEnemy() {
+            if (enemies.length > 150) return; // limit to prevent lags
+
+            // Generate angle out of viewport
+            const angle = Math.random() * Math.PI * 2;
+            const distance = Math.max(canvas.width, canvas.height) / 1.5;
+            const x = player.x + Math.cos(angle) * distance;
+            const y = player.y + Math.sin(angle) * distance;
+
+            // Constrain within arena bounds
+            const boundX = Math.max(20, Math.min(ARENA_WIDTH - 20, x));
+            const boundY = Math.max(20, Math.min(ARENA_HEIGHT - 20, y));
+
+            // Enemy Tier (depending on survival time)
+            let type = 'normal';
+            let radius = 10;
+            let hp = 10 + Math.floor(survivalTime / 15) * 5;
+            let speed = 1.2 + Math.random() * 0.5;
+            let damage = 5;
+            let color = '#ec4899'; // magenta
+
+            if (survivalTime > 60 && Math.random() < 0.2) {
+                // Elite Fast enemy
+                type = 'fast';
+                radius = 8;
+                hp = 5 + Math.floor(survivalTime / 15) * 3;
+                speed = 2.4;
+                damage = 3;
+                color = '#e11d48'; // crimson
+            } else if (survivalTime > 120 && Math.random() < 0.1) {
+                // Heavy tank enemy
+                type = 'tank';
+                radius = 18;
+                hp = 40 + Math.floor(survivalTime / 15) * 10;
+                speed = 0.8;
+                damage = 15;
+                color = '#a855f7'; // purple
+            }
+
+            enemies.push({ x: boundX, y: boundY, radius, hp, maxHp: hp, speed, damage, color, type });
+        }
+
+        // Start playing Timer
+        function startTimer() {
+            if (gameTimerInterval) clearInterval(gameTimerInterval);
+            survivalTime = 0;
+            gameTimerInterval = setInterval(() => {
+                if (gameStatus === 'PLAYING') {
+                    survivalTime++;
+                    document.getElementById('timerLabel').innerText = formatTime(survivalTime);
+                    
+                    // Progressive difficulty: spawn more enemies as time goes on
+                    const spawnCount = Math.min(1 + Math.floor(survivalTime / 30), 5);
+                    for (let i = 0; i < spawnCount; i++) {
+                        spawnEnemy();
+                    }
+                }
+            }, 1000);
+        }
+
+        function formatTime(secs) {
+            const m = Math.floor(secs / 60).toString().padStart(2, '0');
+            const s = (secs % 60).toString().padStart(2, '0');
+            return `${m}:${s}`;
+        }
+
+        // Initialize / Restart Game state
+        function initGame() {
+            sound.init();
+            
+            // Reset state
+            gameStatus = 'PLAYING';
+            score = 0;
+            kills = 0;
+            projectiles = [];
+            enemies = [];
+            gems = [];
+            particles = [];
+            floatingTexts = [];
+            
+            // Reset Skill-specific arrays
+            mines = [];
+            novas = [];
+            lightningVisuals = [];
+            
+            player = {
+                x: ARENA_WIDTH / 2,
+                y: ARENA_HEIGHT / 2,
+                radius: 16,
+                speed: 3.5,
+                hp: 100,
+                maxHp: 100,
+                level: 1,
+                xp: 0,
+                xpNeeded: 12,
+                facingAngle: 0,
+                damageMultiplier: 1.0,
+                fireCooldownMax: 45,
+                fireCooldown: 0,
+                bulletPierce: 1,
+                orbitShields: 0,
+                
+                // Reset skills
+                multishot: 1,
+                lightningLevel: 0,
+                lightningTimer: 0,
+                mineLevel: 0,
+                mineTimer: 0,
+                magnetRange: 130,
+                novaLevel: 0,
+                novaTimer: 0
+            };
+
+            document.getElementById('levelLabel').innerText = player.level;
+            document.getElementById('xpText').innerText = `${player.xp}/${player.xpNeeded}`;
+            document.getElementById('xpBar').style.width = '0%';
+            document.getElementById('currentHpLabel').innerText = player.hp;
+            document.getElementById('maxHpLabel').innerText = player.maxHp;
+            document.getElementById('hpBar').style.width = '100%';
+            document.getElementById('killsLabel').innerText = 0;
+
+            // Hide screen overlay
+            document.getElementById('startScreen').classList.add('hidden');
+            document.getElementById('gameOverScreen').classList.add('hidden');
+            document.getElementById('upgradeModal').classList.add('hidden');
+
+            // Spawn initial enemies
+            for (let i = 0; i < 10; i++) {
+                spawnEnemy();
+            }
+
+            startTimer();
+            lastTime = performance.now();
+            requestAnimationFrame(gameLoop);
+        }
+
+        // Trigger level-up screen with choices
+        function triggerLevelUp() {
+            gameStatus = 'LEVEL_UP';
+            sound.playLevelUp();
+
+            // Pick 3 random upgrades
+            const shuffled = [...UPGRADES].sort(() => 0.5 - Math.random());
+            const selection = shuffled.slice(0, 3);
+
+            const container = document.getElementById('upgradeContainer');
+            container.innerHTML = '';
+
+            selection.forEach(upg => {
+                const card = document.createElement('div');
+                card.className = "upgrade-card bg-gray-900 border-2 border-gray-800 rounded-2xl p-5 flex flex-col items-center text-center gap-3 cursor-pointer pointer-events-auto backdrop-blur-md";
+                card.innerHTML = `
+                    <div class="w-16 h-16 rounded-full bg-cyan-950/40 border border-cyan-800/30 flex items-center justify-center text-2xl ${upg.color}">
+                        <i class="fa-solid ${upg.icon}"></i>
+                    </div>
+                    <h4 class="text-lg font-bold text-white tracking-wide">${upg.title}</h4>
+                    <p class="text-gray-400 text-xs flex-grow">${upg.desc}</p>
+                `;
+                card.addEventListener('click', () => applyUpgrade(upg.id));
+                container.appendChild(card);
+            });
+
+            document.getElementById('upgradeModal').classList.remove('hidden');
+        }
+
+        function applyUpgrade(id) {
+            switch(id) {
+                case 'fire_rate':
+                    player.fireCooldownMax = Math.max(12, Math.round(player.fireCooldownMax * 0.85));
+                    break;
+                case 'damage':
+                    player.damageMultiplier += 0.20;
+                    break;
+                case 'speed':
+                    player.speed += 0.5;
+                    break;
+                case 'pierce':
+                    player.bulletPierce += 1;
+                    break;
+                case 'shield':
+                    player.orbitShields += 1;
+                    break;
+                case 'heal':
+                    player.maxHp += 15;
+                    player.hp = Math.min(player.maxHp, player.hp + Math.round(player.maxHp * 0.4));
+                    break;
+                case 'multishot':
+                    player.multishot += 1;
+                    break;
+                case 'lightning':
+                    player.lightningLevel += 1;
+                    break;
+                case 'mine':
+                    player.mineLevel += 1;
+                    break;
+                case 'magnet':
+                    player.magnetRange += 100;
+                    break;
+                case 'nova':
+                    player.novaLevel += 1;
+                    break;
+            }
+
+            // Sync HTML Health displays
+            document.getElementById('currentHpLabel').innerText = player.hp;
+            document.getElementById('maxHpLabel').innerText = player.maxHp;
+            document.getElementById('hpBar').style.width = `${(player.hp / player.maxHp) * 100}%`;
+
+            // Back to playing
+            document.getElementById('upgradeModal').classList.add('hidden');
+            gameStatus = 'PLAYING';
+            lastTime = performance.now();
+            requestAnimationFrame(gameLoop);
+        }
+
+        function triggerGameOver() {
+            gameStatus = 'GAMEOVER';
+            clearInterval(gameTimerInterval);
+            
+            // Save & Check Best Time
+            const savedBest = localStorage.getItem('bestSurvivalTime') || 0;
+            if (survivalTime > savedBest) {
+                localStorage.setItem('bestSurvivalTime', survivalTime);
+            }
+            
+            document.getElementById('finalTime').innerText = formatTime(survivalTime);
+            document.getElementById('finalLevel').innerText = `LV ${player.level}`;
+            document.getElementById('finalKills').innerText = kills;
+            document.getElementById('bestTime').innerText = formatTime(Math.max(survivalTime, savedBest));
+            
+            document.getElementById('gameOverScreen').classList.remove('hidden');
+        }
+
+        // Vector movement and Collision Logic
+        function updateGame() {
+            // 1. PLAYER MOVEMENT
+            let moveX = 0;
+            let moveY = 0;
+
+            if (keys['w'] || keys['arrowup']) moveY = -1;
+            if (keys['s'] || keys['arrowdown']) moveY = 1;
+            if (keys['a'] || keys['arrowleft']) moveX = -1;
+            if (keys['d'] || keys['arrowright']) moveX = 1;
+
+            // Normalize PC controls
+            if (moveX !== 0 && moveY !== 0) {
+                const len = Math.sqrt(moveX * moveX + moveY * moveY);
+                moveX /= len;
+                moveY /= len;
+            }
+
+            // Overwrite with virtual drag joystick on mobile
+            if (isDragging && touchStartPos && touchCurrentPos) {
+                const dx = touchCurrentPos.x - touchStartPos.x;
+                const dy = touchCurrentPos.y - touchStartPos.y;
+                const distance = Math.sqrt(dx * dx + dy * dy);
+                if (distance > 5) {
+                    // Normalize and apply speed
+                    moveX = dx / distance;
+                    moveY = dy / distance;
+                    
+                    // Cap to max touch radius relative velocity
+                    const speedFactor = Math.min(distance / 60, 1);
+                    moveX *= speedFactor;
+                    moveY *= speedFactor;
+                }
+            }
+
+            // Apply calculated movement vectors
+            if (moveX !== 0 || moveY !== 0) {
+                player.x += moveX * player.speed;
+                player.y += moveY * player.speed;
+                player.facingAngle = Math.atan2(moveY, moveX);
+
+                // Bound player in Arena
+                player.x = Math.max(player.radius, Math.min(ARENA_WIDTH - player.radius, player.x));
+                player.y = Math.max(player.radius, Math.min(ARENA_HEIGHT - player.radius, player.y));
+            }
+
+            // 2. AUTO-ATTACK COOLDOWN & LOGIC WITH MULTISHOT
+            if (player.fireCooldown > 0) {
+                player.fireCooldown--;
+            }
+
+            if (player.fireCooldown <= 0 && enemies.length > 0) {
+                // Find closest enemy
+                let closestEnemy = null;
+                let minDist = Infinity;
+                
+                enemies.forEach(enemy => {
+                    const dx = enemy.x - player.x;
+                    const dy = enemy.y - player.y;
+                    const dist = Math.sqrt(dx * dx + dy * dy);
+                    if (dist < minDist) {
+                        minDist = dist;
+                        closestEnemy = enemy;
+                    }
+                });
+
+                // Shoot if within a reasonable engagement distance (800px)
+                if (closestEnemy && minDist < 800) {
+                    const baseAngle = Math.atan2(closestEnemy.y - player.y, closestEnemy.x - player.x);
+                    
+                    // Spread Multishot Projectiles
+                    const count = player.multishot;
+                    const spreadAngle = 0.22; // ~12.5 degrees spacing
+                    const startAngle = baseAngle - ((count - 1) * spreadAngle) / 2;
+
+                    for (let s = 0; s < count; s++) {
+                        const attackAngle = startAngle + (s * spreadAngle);
+                        projectiles.push({
+                            x: player.x,
+                            y: player.y,
+                            vx: Math.cos(attackAngle) * 8.5,
+                            vy: Math.sin(attackAngle) * 8.5,
+                            radius: 5,
+                            damage: Math.round(10 * player.damageMultiplier),
+                            pierceLeft: player.bulletPierce,
+                            color: '#22d3ee', // Cyan bullet
+                            alreadyHit: [] // prevent double hits on single frame
+                        });
+                    }
+
+                    sound.playShoot();
+                    player.fireCooldown = player.fireCooldownMax;
+                }
+            }
+
+            // 3. PROJECTILES PHYSICS & COLLISION
+            for (let i = projectiles.length - 1; i >= 0; i--) {
+                let p = projectiles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+
+                // Remove off-bounds projectiles
+                if (p.x < 0 || p.x > ARENA_WIDTH || p.y < 0 || p.y > ARENA_HEIGHT) {
+                    projectiles.splice(i, 1);
+                    continue;
+                }
+
+                // Hit detection with enemies
+                for (let j = enemies.length - 1; j >= 0; j--) {
+                    let e = enemies[j];
+                    if (p.alreadyHit.includes(e)) continue;
+
+                    const dx = p.x - e.x;
+                    const dy = p.y - e.y;
+                    const dist = Math.sqrt(dx * dx + dy * dy);
+
+                    if (dist < p.radius + e.radius) {
+                        // HIT!
+                        e.hp -= p.damage;
+                        p.alreadyHit.push(e);
+                        p.pierceLeft--;
+
+                        sound.playHit();
+                        addFloatingText(e.x, e.y - 10, p.damage, '#22d3ee');
+                        spawnExplosion(p.x, p.y, '#06b6d4', 3);
+
+                        // If bullet depleted, delete it
+                        if (p.pierceLeft <= 0) {
+                            projectiles.splice(i, 1);
+                            break;
+                        }
+                    }
+                }
+            }
+
+            // 3A. PASSIVE SKILL: LIGHTNING BOLT SYSTEM
+            if (player.lightningLevel > 0) {
+                player.lightningTimer++;
+                if (player.lightningTimer >= 150) { // Every 2.5s (assuming 60fps)
+                    player.lightningTimer = 0;
+                    const targetsCount = player.lightningLevel;
+                    
+                    for (let l = 0; l < targetsCount; l++) {
+                        if (enemies.length === 0) break;
+                        const target = enemies[Math.floor(Math.random() * enemies.length)];
+                        const dmg = Math.round(35 * player.damageMultiplier);
+                        
+                        target.hp -= dmg;
+                        addFloatingText(target.x, target.y - 15, `${dmg}⚡`, '#38bdf8');
+                        spawnExplosion(target.x, target.y, '#06b6d4', 8);
+                        
+                        // Register visual line path
+                        lightningVisuals.push({
+                            startX: player.x,
+                            startY: player.y,
+                            endX: target.x,
+                            endY: target.y,
+                            life: 10, // frames to show
+                            color: '#38bdf8'
+                        });
+                        sound.playHit();
+                    }
+                }
+            }
+
+            // 3B. PASSIVE SKILL: PLASMA MINES SYSTEM
+            if (player.mineLevel > 0) {
+                player.mineTimer++;
+                if (player.mineTimer >= 180) { // Every 3s
+                    player.mineTimer = 0;
+                    mines.push({
+                        x: player.x,
+                        y: player.y,
+                        radius: 8,
+                        damage: Math.round(50 * player.mineLevel * player.damageMultiplier),
+                        triggerRadius: 28,
+                        explodeRadius: 85,
+                        color: '#f97316',
+                        pulse: 0
+                    });
+                }
+            }
+
+            // Update Mine Triggers
+            for (let i = mines.length - 1; i >= 0; i--) {
+                let m = mines[i];
+                m.pulse += 0.1;
+
+                let triggered = false;
+                for (let j = 0; j < enemies.length; j++) {
+                    const e = enemies[j];
+                    const dx = m.x - e.x;
+                    const dy = m.y - e.y;
+                    const dist = Math.sqrt(dx * dx + dy * dy);
+                    if (dist < m.triggerRadius + e.radius) {
+                        triggered = true;
+                        break;
+                    }
+                }
+
+                if (triggered) {
+                    // Explode! Damage and shockwave in area
+                    enemies.forEach(e => {
+                        const dx = m.x - e.x;
+                        const dy = m.y - e.y;
+                        const dist = Math.sqrt(dx * dx + dy * dy);
+                        if (dist < m.explodeRadius) {
+                            e.hp -= m.damage;
+                            addFloatingText(e.x, e.y - 12, `${m.damage}💥`, '#f97316');
+                        }
+                    });
+                    
+                    spawnExplosion(m.x, m.y, '#ea580c', 16);
+                    sound.playExplode();
+                    mines.splice(i, 1);
+                }
+            }
+
+            // 3C. PASSIVE SKILL: EMP SHOCKWAVE (NOVA) SYSTEM
+            if (player.novaLevel > 0) {
+                player.novaTimer++;
+                if (player.novaTimer >= 240) { // Every 4s
+                    player.novaTimer = 0;
+                    novas.push({
+                        x: player.x,
+                        y: player.y,
+                        radius: 10,
+                        maxRadius: 130 + (player.novaLevel * 25),
+                        damage: Math.round(15 * player.novaLevel * player.damageMultiplier),
+                        color: '#d946ef',
+                        hitEnemies: [] // prevents hitting single enemy twice in 1 shockwave
+                    });
+                    sound.playExplode();
+                }
+            }
+
+            // Update EMP waves
+            for (let i = novas.length - 1; i >= 0; i--) {
+                let n = novas[i];
+                n.radius += 5.5; // expansion speed
+                
+                if (n.radius >= n.maxRadius) {
+                    novas.splice(i, 1);
+                    continue;
+                }
+
+                // Detect enemies in expansion threshold
+                enemies.forEach(e => {
+                    if (n.hitEnemies.includes(e)) return;
+                    const dx = e.x - n.x;
+                    const dy = e.y - n.y;
+                    const dist = Math.sqrt(dx * dx + dy * dy);
+                    
+                    if (Math.abs(dist - n.radius) < 12) {
+                        e.hp -= n.damage;
+                        n.hitEnemies.push(e);
+                        addFloatingText(e.x, e.y - 12, `${n.damage}🌀`, '#d946ef');
+                        
+                        // Pushback vector (Knockback)
+                        if (dist > 0) {
+                            e.x += (dx / dist) * 25;
+                            e.y += (dy / dist) * 25;
+                        }
+                    }
+                });
+            }
+
+            // 4. ENEMIES TRACKING & DAMAGE TO PLAYER
+            const nowTime = performance.now();
+            for (let i = enemies.length - 1; i >= 0; i--) {
+                let e = enemies[i];
+
+                // Check death
+                if (e.hp <= 0) {
+                    sound.playExplode();
+                    spawnExplosion(e.x, e.y, e.color, 12);
+                    kills++;
+                    document.getElementById('killsLabel').innerText = kills;
+
+                    // Drop XP Gem
+                    gems.push({
+                        x: e.x,
+                        y: e.y,
+                        radius: 5,
+                        xpValue: e.type === 'tank' ? 8 : (e.type === 'fast' ? 4 : 2),
+                        color: '#facc15' // Yellow XP crystal
+                    });
+
+                    // Chance to drop medical pack
+                    if (Math.random() < 0.05) {
+                        gems.push({
+                            x: e.x,
+                            y: e.y,
+                            radius: 7,
+                            xpValue: 0,
+                            healValue: 15,
+                            color: '#f43f5e' // Rose heart pack
+                        });
+                    }
+
+                    enemies.splice(i, 1);
+                    continue;
+                }
+
+                // Basic swarming AI
+                const dx = player.x - e.x;
+                const dy = player.y - e.y;
+                const dist = Math.sqrt(dx * dx + dy * dy);
+
+                if (dist > 0) {
+                    e.x += (dx / dist) * e.speed;
+                    e.y += (dy / dist) * e.speed;
+                }
+
+                // Damage Player on contact (with simple invincibility frame timer)
+                if (dist < player.radius + e.radius) {
+                    if (!player.lastHitTime || nowTime - player.lastHitTime > 500) {
+                        player.hp -= e.damage;
+                        player.lastHitTime = nowTime;
+                        sound.playHit();
+                        spawnExplosion(player.x, player.y, '#f43f5e', 6);
+                        addFloatingText(player.x, player.y - 15, `-${e.damage}`, '#ef4444');
+
+                        // Update HUD health
+                        player.hp = Math.max(0, player.hp);
+                        document.getElementById('currentHpLabel').innerText = player.hp;
+                        document.getElementById('hpBar').style.width = `${(player.hp / player.maxHp) * 100}%`;
+
+                        if (player.hp <= 0) {
+                            triggerGameOver();
+                            return;
+                        }
+                    }
+                }
+            }
+
+            // 5. XP GEMS MECHANICS WITH DYNAMIC MAGNETIC ATTRACTION
+            for (let i = gems.length - 1; i >= 0; i--) {
+                let g = gems[i];
+                const dx = player.x - g.x;
+                const dy = player.y - g.y;
+                const dist = Math.sqrt(dx * dx + dy * dy);
+
+                // Pull range scales dynamically based on magnet skill levels
+                if (dist < player.magnetRange) {
+                    g.x += (dx / dist) * 6.5;
+                    g.y += (dy / dist) * 6.5;
+                }
+
+                // Picked up item
+                if (dist < player.radius + g.radius) {
+                    if (g.xpValue > 0) {
+                        player.xp += g.xpValue;
+                        // Check level up
+                        if (player.xp >= player.xpNeeded) {
+                            player.xp -= player.xpNeeded;
+                            player.level++;
+                            player.xpNeeded = Math.round(player.xpNeeded * 1.35);
+                            document.getElementById('levelLabel').innerText = player.level;
+                            triggerLevelUp();
+                        }
+                        
+                        document.getElementById('xpText').innerText = `${player.xp}/${player.xpNeeded}`;
+                        document.getElementById('xpBar').style.width = `${(player.xp / player.xpNeeded) * 100}%`;
+                    } else if (g.healValue) {
+                        player.hp = Math.min(player.maxHp, player.hp + g.healValue);
+                        addFloatingText(player.x, player.y - 15, `+${g.healValue}`, '#10b981');
+                        document.getElementById('currentHpLabel').innerText = player.hp;
+                        document.getElementById('hpBar').style.width = `${(player.hp / player.maxHp) * 100}%`;
+                    }
+
+                    gems.splice(i, 1);
+                }
+            }
+
+            // 6. SATELLITE ORBIT SHIELD PHYSICS
+            if (player.orbitShields > 0) {
+                const shieldAngleSpeed = 0.03;
+                const orbitRadius = 45;
+                const currentAngleBase = (nowTime / 1000) * Math.PI;
+
+                for (let k = 0; k < player.orbitShields; k++) {
+                    const angle = currentAngleBase + (k * (Math.PI * 2 / player.orbitShields));
+                    const shieldX = player.x + Math.cos(angle) * orbitRadius;
+                    const shieldY = player.y + Math.sin(angle) * orbitRadius;
+
+                    // Draw shield inside update loop triggers for hitbox collision
+                    enemies.forEach(e => {
+                        const sDx = shieldX - e.x;
+                        const sDy = shieldY - e.y;
+                        const sDist = Math.sqrt(sDx * sDx + sDy * sDy);
+
+                        if (sDist < 8 + e.radius) { // 8 is orbit shield radius
+                            e.hp -= Math.round(2 * player.damageMultiplier);
+                            sound.playHit();
+                            addFloatingText(e.x, e.y - 8, Math.round(2 * player.damageMultiplier), '#6366f1');
+                            spawnExplosion(shieldX, shieldY, '#818cf8', 1);
+                        }
+                    });
+                }
+            }
+
+            // 7. PARTICLES AND FLOATING TEXT DECAY
+            for (let i = particles.length - 1; i >= 0; i--) {
+                let p = particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.alpha -= p.decay;
+                if (p.alpha <= 0) particles.splice(i, 1);
+            }
+
+            for (let i = floatingTexts.length - 1; i >= 0; i--) {
+                let t = floatingTexts[i];
+                t.y += t.vy;
+                t.life--;
+                if (t.life <= 0) floatingTexts.splice(i, 1);
+            }
+            
+            // Decaying lightning line visuals
+            for (let i = lightningVisuals.length - 1; i >= 0; i--) {
+                lightningVisuals[i].life--;
+                if (lightningVisuals[i].life <= 0) {
+                    lightningVisuals.splice(i, 1);
+                }
+            }
+
+            // Trigger spontaneous natural spawns depending on enemy list count
+            if (enemies.length < 20 + Math.floor(survivalTime / 5)) {
+                spawnEnemy();
+            }
+        }
+
+        // Paint Arena, Grid patterns, camera viewport tracker, items, players, and UI elements
+        function drawGame() {
+            // Clear screen
+            ctx.fillStyle = '#0a0b10';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Calculate Camera Center relative to Player
+            const cameraX = player.x - canvas.width / 2;
+            const cameraY = player.y - canvas.height / 2;
+
+            ctx.save();
+            // Translate scene relative to camera viewport offset
+            ctx.translate(-cameraX, -cameraY);
+
+            // Draw Cyber Grid Lines
+            ctx.strokeStyle = '#1e293b';
+            ctx.lineWidth = 1;
+            const gridSize = 100;
+
+            const startGridX = Math.floor(cameraX / gridSize) * gridSize;
+            const endGridX = startGridX + canvas.width + gridSize;
+            const startGridY = Math.floor(cameraY / gridSize) * gridSize;
+            const endGridY = startGridY + canvas.height + gridSize;
+
+            for (let x = startGridX; x <= endGridX; x += gridSize) {
+                if (x >= 0 && x <= ARENA_WIDTH) {
+                    ctx.beginPath();
+                    ctx.moveTo(x, Math.max(0, cameraY));
+                    ctx.lineTo(x, Math.min(ARENA_HEIGHT, cameraY + canvas.height));
+                    ctx.stroke();
+                }
+            }
+            for (let y = startGridY; y <= endGridY; y += gridSize) {
+                if (y >= 0 && y <= ARENA_HEIGHT) {
+                    ctx.beginPath();
+                    ctx.moveTo(Math.max(0, cameraX), y);
+                    ctx.lineTo(Math.min(ARENA_WIDTH, cameraX + canvas.width), y);
+                    ctx.stroke();
+                }
+            }
+
+            // Draw Arena Bounds Border
+            ctx.strokeStyle = 'rgba(6, 182, 212, 0.4)';
+            ctx.lineWidth = 6;
+            ctx.strokeRect(0, 0, ARENA_WIDTH, ARENA_HEIGHT);
+
+            // Draw XP Gems
+            gems.forEach(g => {
+                ctx.save();
+                ctx.fillStyle = g.color;
+                ctx.shadowBlur = 8;
+                ctx.shadowColor = g.color;
+                
+                // Draw Diamond Shape
+                ctx.beginPath();
+                ctx.moveTo(g.x, g.y - g.radius);
+                ctx.lineTo(g.x + g.radius, g.y);
+                ctx.lineTo(g.x, g.y + g.radius);
+                ctx.lineTo(g.x - g.radius, g.y);
+                ctx.closePath();
+                ctx.fill();
+                ctx.restore();
+            });
+
+            // Draw Projectiles
+            projectiles.forEach(p => {
+                ctx.save();
+                ctx.fillStyle = p.color;
+                ctx.shadowBlur = 10;
+                ctx.shadowColor = p.color;
+                
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            });
+
+            // Draw Mines
+            mines.forEach(m => {
+                ctx.save();
+                ctx.strokeStyle = m.color;
+                ctx.lineWidth = 2;
+                ctx.shadowBlur = 8 + Math.sin(m.pulse) * 4;
+                ctx.shadowColor = m.color;
+                
+                // Pulsing dashed alert range
+                ctx.setLineDash([3, 4]);
+                ctx.beginPath();
+                ctx.arc(m.x, m.y, m.triggerRadius, 0, Math.PI * 2);
+                ctx.stroke();
+                
+                // Outer shell
+                ctx.fillStyle = '#090a0f';
+                ctx.beginPath();
+                ctx.arc(m.x, m.y, m.radius + 3, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+                
+                // Core glowing node
+                ctx.fillStyle = m.color;
+                ctx.beginPath();
+                ctx.arc(m.x, m.y, m.radius + Math.sin(m.pulse) * 2, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            });
+
+            // Draw EMP shockwaves
+            novas.forEach(n => {
+                ctx.save();
+                ctx.strokeStyle = n.color;
+                ctx.lineWidth = 3;
+                ctx.shadowBlur = 20;
+                ctx.shadowColor = n.color;
+                ctx.globalAlpha = Math.max(0, 1 - (n.radius / n.maxRadius));
+                
+                ctx.beginPath();
+                ctx.arc(n.x, n.y, n.radius, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.restore();
+            });
+
+            // Draw Lightning beams
+            lightningVisuals.forEach(l => {
+                ctx.save();
+                ctx.strokeStyle = l.color;
+                ctx.lineWidth = 3;
+                ctx.shadowBlur = 12;
+                ctx.shadowColor = l.color;
+                
+                ctx.beginPath();
+                ctx.moveTo(l.startX, l.startY);
+                
+                // Draw dynamic zig zag patterns
+                const steps = 4;
+                for (let k = 1; k < steps; k++) {
+                    const ratio = k / steps;
+                    const vx = l.startX + (l.endX - l.startX) * ratio + (Math.random() - 0.5) * 45;
+                    const vy = l.startY + (l.endY - l.startY) * ratio + (Math.random() - 0.5) * 45;
+                    ctx.lineTo(vx, vy);
+                }
+                ctx.lineTo(l.endX, l.endY);
+                ctx.stroke();
+                ctx.restore();
+            });
+
+            // Draw Enemies
+            enemies.forEach(e => {
+                ctx.save();
+                ctx.fillStyle = e.color;
+                ctx.shadowBlur = 12;
+                ctx.shadowColor = e.color;
+
+                // Draw Polygon (Triangle/Square depending on tier)
+                ctx.beginPath();
+                if (e.type === 'fast') {
+                    // Triangle enemy
+                    ctx.moveTo(e.x + Math.cos(0) * e.radius, e.y + Math.sin(0) * e.radius);
+                    ctx.lineTo(e.x + Math.cos(Math.PI * 0.7) * e.radius, e.y + Math.sin(Math.PI * 0.7) * e.radius);
+                    ctx.lineTo(e.x + Math.cos(Math.PI * 1.3) * e.radius, e.y + Math.sin(Math.PI * 1.3) * e.radius);
+                } else if (e.type === 'tank') {
+                    // Heavy Square enemy
+                    ctx.rect(e.x - e.radius, e.y - e.radius, e.radius * 2, e.radius * 2);
+                } else {
+                    // Octagonal Enemy
+                    for (let i = 0; i < 6; i++) {
+                        const angle = (i * Math.PI) / 3;
+                        ctx.lineTo(e.x + Math.cos(angle) * e.radius, e.y + Math.sin(angle) * e.radius);
+                    }
+                }
+                ctx.closePath();
+                ctx.fill();
+
+                // Inner core styling for visual depth
+                ctx.fillStyle = '#090a0f';
+                ctx.beginPath();
+                ctx.arc(e.x, e.y, e.radius * 0.5, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            });
+
+            // Draw Particles
+            particles.forEach(p => {
+                ctx.save();
+                ctx.globalAlpha = p.alpha;
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            });
+
+            // Draw Satellite Orbit Shield
+            if (player.orbitShields > 0) {
+                const nowTime = performance.now();
+                const orbitRadius = 45;
+                const currentAngleBase = (nowTime / 1000) * Math.PI;
+
+                for (let k = 0; k < player.orbitShields; k++) {
+                    const angle = currentAngleBase + (k * (Math.PI * 2 / player.orbitShields));
+                    const shieldX = player.x + Math.cos(angle) * orbitRadius;
+                    const shieldY = player.y + Math.sin(angle) * orbitRadius;
+
+                    ctx.save();
+                    ctx.fillStyle = '#6366f1';
+                    ctx.shadowBlur = 10;
+                    ctx.shadowColor = '#6366f1';
+                    ctx.beginPath();
+                    ctx.arc(shieldX, shieldY, 7, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                }
+            }
+
+            // Draw Player
+            ctx.save();
+            ctx.translate(player.x, player.y);
+            ctx.rotate(player.facingAngle);
+
+            // Outer Neon Glow Ring
+            ctx.shadowBlur = 15;
+            ctx.shadowColor = '#06b6d4';
+            ctx.fillStyle = '#22d3ee';
+
+            // Distinctive Triangle Ship Design
+            ctx.beginPath();
+            ctx.moveTo(player.radius * 1.3, 0);
+            ctx.lineTo(-player.radius, -player.radius);
+            ctx.lineTo(-player.radius * 0.5, 0);
+            ctx.lineTo(-player.radius, player.radius);
+            ctx.closePath();
+            ctx.fill();
+
+            // Inner styling
+            ctx.fillStyle = '#0d0e15';
+            ctx.beginPath();
+            ctx.moveTo(player.radius * 0.6, 0);
+            ctx.lineTo(-player.radius * 0.6, -player.radius * 0.6);
+            ctx.lineTo(-player.radius * 0.3, 0);
+            ctx.lineTo(-player.radius * 0.6, player.radius * 0.6);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.restore();
+
+            // Draw Floating Damage text
+            floatingTexts.forEach(t => {
+                ctx.save();
+                ctx.fillStyle = t.color;
+                ctx.font = 'bold 15px Courier New, monospace';
+                ctx.textAlign = 'center';
+                ctx.globalAlpha = t.alpha;
+                ctx.fillText(t.text, t.x, t.y);
+                ctx.restore();
+            });
+
+            ctx.restore(); // restore translated canvas viewport state
+
+            // Draw Virtual On-screen Touch Joystick when dragging on mobile
+            if (isDragging && touchStartPos && touchCurrentPos) {
+                ctx.save();
+                // Base joystick boundary ring
+                ctx.beginPath();
+                ctx.arc(touchStartPos.x, touchStartPos.y, 50, 0, Math.PI * 2);
+                ctx.strokeStyle = 'rgba(6, 182, 212, 0.3)';
+                ctx.lineWidth = 4;
+                ctx.stroke();
+
+                // Core control stick knob
+                const dx = touchCurrentPos.x - touchStartPos.x;
+                const dy = touchCurrentPos.y - touchStartPos.y;
+                const distance = Math.sqrt(dx * dx + dy * dy);
+                const maxLen = 50;
+
+                let knobX = touchCurrentPos.x;
+                let knobY = touchCurrentPos.y;
+
+                if (distance > maxLen) {
+                    knobX = touchStartPos.x + (dx / distance) * maxLen;
+                    knobY = touchStartPos.y + (dy / distance) * maxLen;
+                }
+
+                ctx.beginPath();
+                ctx.arc(knobX, knobY, 20, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(6, 182, 212, 0.6)';
+                ctx.shadowBlur = 8;
+                ctx.shadowColor = '#06b6d4';
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+
+        // Main game looping driver logic
+        function gameLoop(currentTime) {
+            if (gameStatus !== 'PLAYING') return;
+
+            updateGame();
+            drawGame();
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        // TRIGGER EVENT HANDLERS
+        document.getElementById('startBtn').addEventListener('click', initGame);
+        document.getElementById('restartBtn').addEventListener('click', initGame);
+
+    </script>
+</body>
+</html>
